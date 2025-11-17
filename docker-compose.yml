@@ -1,0 +1,56 @@
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:1.107.4
+    container_name: n8n
+    restart: unless-stopped
+    networks:
+      - n8n-network
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=${DOMAIN_NAME}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=https
+      - NODE_ENV=production
+      - WEBHOOK_URL=https://${DOMAIN_NAME}
+      - GENERIC_TIMEZONE=Europe/Berlin
+      - N8N_DIAGNOSTICS_ENABLED=false
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+  cloudflared:
+    container_name: n8n-cloudflared
+    image: cloudflare/cloudflared:latest
+    networks:
+      - n8n-network
+    environment:
+      TZ: Europe/Berlin
+    command:
+      [
+        "tunnel",
+        "--no-autoupdate",
+        "run",
+        "--token",
+        "${CLOUDFLARED_TOKEN}"
+      ]
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.2.7
+    container_name: redis
+    networks:
+      - n8n-network
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: ["redis-server", "--save", "60", "1", "--loglevel", "debug"]
+    restart: unless-stopped
+
+volumes:
+  n8n_data:
+  redis_data:
+
+networks:
+  n8n-network:
+    name: n8n-network
